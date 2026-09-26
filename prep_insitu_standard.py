@@ -33,13 +33,19 @@ Run:
 """
 import csv
 import json
+import os
 import re
 import shutil
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-SRC = Path("/Users/hyunglokkim/data_1/IN_SITU/Sensor_Data/GIST_ISMN_user")
+# Default is the NAS mount. Since the 2026-09-26 QNAP permission change the share
+# is exported only to the lab servers, so this Mac may have no mount at all — the
+# dashboard then rsyncs the ISMN tree from cpuserver and points SRC at that copy.
+SRC = Path(os.environ.get(
+    "HAMPYEONG_INSITU_SRC",
+    "/Users/hyunglokkim/data_1/IN_SITU/Sensor_Data/GIST_ISMN_user"))
 ROOT = Path(__file__).resolve().parent
 OUT  = ROOT / "data" / "in_situ"
 OUT_TS_5MIN  = OUT / "timeseries"
