@@ -2447,6 +2447,16 @@ const imageryLayer = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   { attribution: "Esri World Imagery", maxZoom: 22 }
 ).addTo(map);
+
+// The Copernicus licence: a picture made from Sentinel data and shown to the public carries the notice
+// "Contains modified Copernicus Sentinel data <year>". That is every Sentinel-1 layer here, and the HLS layers,
+// whose S30 scenes come from Sentinel-2 (the catalog does not tell L30 from S30). Leaflet shows a layer's
+// attribution in the map's corner while the layer is on the map (lab head, 2026-11-23).
+function satAttribution(row) {
+  const src = String((row && row.source) || "");
+  if (src !== "sentinel1" && src !== "hls") return undefined;
+  return `Contains modified Copernicus Sentinel data ${String(row.date || "").slice(0, 4)}`;
+}
 document.getElementById("layerImagery").addEventListener("change", e => {
   if (e.target.checked) imageryLayer.addTo(map);
   else                  map.removeLayer(imageryLayer);
@@ -3405,7 +3415,7 @@ function applyOverlay() {
         const bounds = [[+m.s, +m.w], [+m.n, +m.e]];
         const op = +document.getElementById("satOpacity").value / 100;
         satLayer = L.imageOverlay(`data/satellites/${m.file}`, bounds, {
-          opacity: op, interactive: false, pane: "satellitePane",
+          opacity: op, interactive: false, pane: "satellitePane", attribution: satAttribution(m),
         }).addTo(map);
         const time = m.time ? String(m.time).slice(0,5) : "";
         const tag  = (m.date !== dateStr) ? ", nearest" : "";
@@ -5684,7 +5694,7 @@ function selectSatScene(row) {
     const bounds = [[+row.s, +row.w], [+row.n, +row.e]];
     const op = +(document.getElementById("satOpacity")?.value || 80) / 100;
     const layer = L.imageOverlay(`data/satellites/${row.file}`, bounds, {
-      opacity: op, interactive: false, pane: "satellitePane",
+      opacity: op, interactive: false, pane: "satellitePane", attribution: satAttribution(row),
     }).addTo(map);
     satSelections.set(k, row);
     satLayers.set(k, layer);
@@ -5853,7 +5863,7 @@ document.querySelectorAll('input[name="nisarSubProduct"]').forEach(r => {
       const bounds = [[+newRow.s, +newRow.w], [+newRow.n, +newRow.e]];
       const op = +(document.getElementById("satOpacity")?.value || 80) / 100;
       const lyr = L.imageOverlay(`data/satellites/${newRow.file}`, bounds, {
-        opacity: op, interactive: false, pane: "satellitePane",
+        opacity: op, interactive: false, pane: "satellitePane", attribution: satAttribution(newRow),
       }).addTo(map);
       satSelections.set(newKey, newRow);
       satLayers.set(newKey, lyr);
@@ -5902,7 +5912,7 @@ document.querySelectorAll('input[name="sentinel1SubProduct"]').forEach(r => {
       const bounds = [[+newRow.s, +newRow.w], [+newRow.n, +newRow.e]];
       const op = +(document.getElementById("satOpacity")?.value || 80) / 100;
       const lyr = L.imageOverlay(`data/satellites/${newRow.file}`, bounds, {
-        opacity: op, interactive: false, pane: "satellitePane",
+        opacity: op, interactive: false, pane: "satellitePane", attribution: satAttribution(newRow),
       }).addTo(map);
       satSelections.set(newKey, newRow);
       satLayers.set(newKey, lyr);
