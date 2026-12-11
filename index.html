@@ -1471,8 +1471,8 @@
         <p>
           Data are quality-flagged and distributed in the
           <b>ISMN (International Soil Moisture Network) standard format</b>.
-          The charts on this site use hourly means; the full 5-minute
-          records are available on request. Stations whose newest reading
+          The charts on this site show daily means; the hourly and full
+          5-minute records are available on request. Stations whose newest reading
           is less than 30 days old pulse with a red ring on the map.
         </p>
 
@@ -2425,8 +2425,10 @@
 // Config — change these if your file paths differ
 // =============================================================
 const STATIONS_CSV = "data/in_situ/stations.csv";
-const TS_DIR     = "data/in_situ/timeseries_hourly";   // 1-h aggregates used by the chart
-const TS_DIR_RAW = "data/in_situ/timeseries";          // 5-min source data (download only)
+// Daily means are the only in-situ series the public site carries (2026-12-12):
+// the 5-min and hourly files used to sit next to this and were being pulled
+// straight off the site, so they now stay on the lab side and go out by request.
+const TS_DIR     = "data/in_situ/timeseries_daily";
 const PHOTO_DIR = "photos";         // {station_id}_{season}.jpg
 
 // =============================================================
@@ -4190,6 +4192,7 @@ function openDataRequestMail(stationId) {
     "Affiliation:\n" +
     "Intended use:\n" +
     "Variables needed:\n" +
+    "Resolution needed (5-min / hourly / daily):\n" +
     "Time range:\n"
   );
   window.location.href = `mailto:hyunglokkim@gmail.com?subject=${subject}&body=${body}`;
