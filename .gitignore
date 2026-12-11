@@ -23,3 +23,10 @@ assets/why-no-map-frames.png
 .vscode/
 .idea/
 .claude/
+
+# In-situ: only the daily means are published (PI decision 2026-12-12 — the
+# 5-min raw and hourly files were being pulled straight off the public site).
+# prep_insitu_standard.py still writes them here so the by-request bundle can
+# be zipped from this tree; git never sees them.
+data/in_situ/timeseries/
+data/in_situ/timeseries_hourly/
