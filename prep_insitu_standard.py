@@ -16,9 +16,14 @@ have both *_root (0.10 m) and *_tree (-1.00 m); rice-paddy stations have
 
 This script writes:
     data/in_situ/stations.csv                       — one row per station
-    data/in_situ/timeseries/<STATION>.csv           — 5-min wide format
-    data/in_situ/timeseries_hourly/<STATION>.csv    — hourly means
+    data/in_situ/timeseries_daily/<STATION>.csv     — daily means (what the site ships)
+    data/in_situ/timeseries/<STATION>.csv           — 5-min wide format   (local only)
+    data/in_situ/timeseries_hourly/<STATION>.csv    — hourly means        (local only)
     data/in_situ/metadata/<STATION>_<LC>_<ST>.csv   — copies of source meta
+
+Only the daily files reach the public site. The 5-min and hourly folders are
+gitignored since 2026-12-12 (PI decision: they were being pulled straight off
+the site) and are handed out by email request from this working tree.
 
 Wide-format column names per sensor type:
     sm_irr_10cm  / temp_irr_10cm        (rice paddy irrigation zone)
@@ -50,6 +55,7 @@ ROOT = Path(__file__).resolve().parent
 OUT  = ROOT / "data" / "in_situ"
 OUT_TS_5MIN  = OUT / "timeseries"
 OUT_TS_HOUR  = OUT / "timeseries_hourly"
+OUT_TS_DAY   = OUT / "timeseries_daily"      # the only series the site ships
 OUT_META     = OUT / "metadata"
 
 # Depth → token used in the column name.
@@ -145,6 +151,7 @@ def main():
     # ───────────────────────────────────────────── per-station 5-min CSV
     OUT_TS_5MIN.mkdir(parents=True, exist_ok=True)
     OUT_TS_HOUR.mkdir(parents=True, exist_ok=True)
+    OUT_TS_DAY.mkdir(parents=True, exist_ok=True)
     OUT_META.mkdir(parents=True, exist_ok=True)
 
     stations_rows = []   # for stations.csv
@@ -245,6 +252,34 @@ def main():
                         else:
                             vals.append(f"{round(val, 1):g}")
                 w.writerow([h.strftime("%Y-%m-%d %H:%M:%S"), *vals])
+
+        # daily aggregation — the only resolution the public site carries
+        # (2026-12-12). Same mean-of-valid-samples rule as the hourly file, and
+        # the time column keeps the "YYYY-MM-DD HH:MM:SS" shape so index.html
+        # parses it exactly as it parsed the hourly file.
+        daily = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
+        for t, rec in rows.items():
+            d = t.replace(hour=0, minute=0, second=0, microsecond=0)
+            for c, v in rec.items():
+                daily[d][c][0] += v
+                daily[d][c][1] += 1
+
+        out_day = OUT_TS_DAY / f"{station}.csv"
+        with out_day.open("w", newline="") as fp:
+            w = csv.writer(fp)
+            w.writerow(["time", *cols])
+            for d in sorted(daily):
+                rec = daily[d]
+                vals = []
+                for c in cols:
+                    s, n = rec.get(c, [0.0, 0])
+                    if n == 0:
+                        vals.append("")
+                    elif c.startswith("sm_"):
+                        vals.append(f"{round(s / n, 3):g}")
+                    else:
+                        vals.append(f"{round(s / n, 1):g}")
+                w.writerow([d.strftime("%Y-%m-%d %H:%M:%S"), *vals])
 
         # ───────────────────────── station record from metadata
         # Use the first sensortype's metadata for lat/lon/alt (they're the
