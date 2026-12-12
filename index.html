@@ -1523,6 +1523,11 @@
             as SMAP, flown at drone altitude: V/H-pol brightness temperature
             and a retrieved soil-moisture map</li>
         </ul>
+        <p>
+          Flights through <span class="uav-until">August 2026</span> are
+          published on this site; later flights, and the raw NetCDF/GeoTIFF
+          files for any date, are available on request.
+        </p>
 
         <h3>4. Satellites</h3>
         <p>
@@ -1564,11 +1569,13 @@
 
         <h3>7. Getting the data</h3>
         <p>
-          Browsing is free and unrestricted. Downloadable files
-          (station CSVs, raw NetCDF/GeoTIFF) are provided <b>by email
+          Browsing is free and unrestricted. The site shows daily in-situ
+          means and UAV flights through <span class="uav-until">August 2026</span>;
+          everything finer or newer (5-minute and hourly station records,
+          later UAV flights, raw NetCDF/GeoTIFF) is provided <b>by email
           request</b> — this lets us track usage, support users properly,
           and report impact to the funding agencies. Use the request
-          buttons in the In-situ tab, or write to
+          buttons in the In-situ and UAVs tabs, or write to
           <a href="mailto:hyunglokkim@gmail.com">hyunglokkim@gmail.com</a>
           with your name, affiliation, intended use, variables and time
           range.
@@ -1932,6 +1939,10 @@
               <button type="button" id="uavClearSelections" class="uav-flight-clear" title="Remove all selected flights from the map">Clear</button>
             </div>
             <div id="uavFlightList" class="uav-flight-list"></div>
+            <div id="uavPublicNote" style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45;">
+              Flights after <span class="uav-until">August 2026</span> are
+              available on request — see Downloads below.
+            </div>
           </div>
         </div>
       </div>
@@ -1961,12 +1972,14 @@
           Download selected overlays (PNG)
         </button>
         <button class="btn btn-secondary" id="uavRequestRaw" style="width:100%;">
-          Request raw NC files (email)
+          Request later flights / raw NC files (email)
         </button>
         <div id="uavDownloadHint" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
           PNG download saves the same georeferenced overlays you see on the
-          map (one file per active selection). Raw NC requests are sent by
-          email so we can package the right resolution and metadata.
+          map (one file per active selection). Flights after
+          <span class="uav-until">August 2026</span> and all raw NC files are
+          provided by email request so we can package the right resolution
+          and metadata.
         </div>
       </div>
 
@@ -2736,6 +2749,15 @@ let varState = [];          // [{name, cat, color, checked}, ...]
 let dailySM = null;         // { dates: [...], byDate: { '2025-06-01': {HP_1-1: 0.24, ...}, ... } }
 let soilSampling = {};      // lab-measured soil properties, by station (build_soil_sampling.py)
 let uavCatalog = [];        // [{date, file, n,s,e,w, ...}]
+
+// UAV public window (PI decision 2026-12-12): flights after this date are not
+// shipped — nc_to_overlay.py (PUBLIC_UNTIL, same date) keeps them out of
+// catalog.csv and they go out by email request. Every ".uav-until" span in the
+// markup is filled from here, so moving the window is a two-line change.
+const UAV_PUBLIC_UNTIL = "2026-08-31";
+const UAV_PUBLIC_UNTIL_LABEL = new Date(UAV_PUBLIC_UNTIL + "T00:00:00")
+  .toLocaleDateString("en-US", { month: "long", year: "numeric" });   // "August 2026"
+document.querySelectorAll(".uav-until").forEach(el => { el.textContent = UAV_PUBLIC_UNTIL_LABEL; });
 let uavLayer = null;        // current Leaflet imageOverlay
 let uavLayerRow = null;     // catalog row backing uavLayer (for dynamic TIR)
 
@@ -4236,9 +4258,11 @@ document.getElementById("uavRequestRaw")?.addEventListener("click", () => {
   const selBlock = lines.length
     ? `\nCurrently selected on the map:\n${lines}\n`
     : "\n(No specific selection — please describe the dates / products you need.)\n";
-  const subject = encodeURIComponent("HydroAI - Hampyeong UAV raw NC request");
+  const subject = encodeURIComponent("HydroAI - Hampyeong UAV data request");
   const body    = encodeURIComponent(
-    "Name:\nAffiliation:\nIntended use:\n" + selBlock
+    "Name:\nAffiliation:\nIntended use:\n" +
+    `Flight dates / products needed (flights after ${UAV_PUBLIC_UNTIL_LABEL} are not on the site):\n` +
+    selBlock
   );
   window.location.href = `mailto:hyunglokkim@gmail.com?subject=${subject}&body=${body}`;
 });
@@ -4330,7 +4354,7 @@ function renderAboutStats() {
   if (dailySM && dailySM.dates.length)
     parts.push(`newest ground reading ${dailySM.dates[dailySM.dates.length - 1]}`);
   if (uavCatalog && uavCatalog.length)
-    parts.push(`latest UAV flight ${uavCatalog.map(r => r.date).sort().pop()}`);
+    parts.push(`latest public UAV flight ${uavCatalog.map(r => r.date).sort().pop()} (later flights on request)`);
   if (satCatalog && satCatalog.length)
     parts.push(`latest satellite scene ${satCatalog.map(r => r.date).sort().pop()}`);
   if (parts.length) put("aboutFreshness", parts.join(" · "));

@@ -30,3 +30,8 @@ assets/why-no-map-frames.png
 # be zipped from this tree; git never sees them.
 data/in_situ/timeseries/
 data/in_situ/timeseries_hourly/
+
+# UAV: public through 2026-08 (PI decision 2026-12-12). nc_to_overlay.py
+# renders later flights into _on_request/ (own catalog.csv) for by-request
+# bundles; the public catalog never lists them.
+data/uav/_on_request/

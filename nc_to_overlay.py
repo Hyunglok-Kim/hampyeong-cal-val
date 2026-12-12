@@ -18,6 +18,7 @@ attributes are:  date, time, product, resolution_m   (others are optional).
 """
 
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +30,18 @@ from PIL import Image
 # Paths (overridden per-run by CLI arg)
 # -----------------------------------------------------------------------
 ROOT = Path(__file__).parent
+
+# -----------------------------------------------------------------------
+# Public window (PI decision 2026-12-12): UAV products are published through
+# August 2026; later flights go out by request only. Scenes dated after the
+# cutoff are still rendered — into <dir>/_on_request/ (gitignored) with their
+# own catalog.csv, so request bundles and a later re-release come out of the
+# same pipeline — but they never enter the public catalog, and any public
+# PNG past the cutoff left over from before the policy is moved there.
+# index.html carries the same date as UAV_PUBLIC_UNTIL; move both together.
+# -----------------------------------------------------------------------
+PUBLIC_UNTIL = {"uav": "2026-08-31"}      # inclusive, ISO date, per data folder
+HOLD_DIRNAME = "_on_request"
 
 
 def resolve_dirs(arg=None):
@@ -399,6 +412,46 @@ def write_data_png(values, png_path):
     return dmin, dmax
 
 
+def _merge_catalog(catalog, out_dir, rows):
+    """Merge freshly-rendered rows into catalog.csv.
+
+    Raw NCs (data/{uav,satellites}/raw/) are gitignored, so a fresh checkout
+    only has the rendered PNGs on disk. Rebuilding the catalog from scratch
+    would drop every entry whose raw NC is missing, wiping months of
+    history. We instead:
+      - key rows by (date, time, source, product)
+      - freshly-generated rows overwrite any pre-existing entry with the
+        same key (so if a scene was redownloaded, its metadata refreshes)
+      - pre-existing rows whose PNG is still on disk are preserved
+      - stale rows whose PNG is gone get dropped (self-cleaning)
+    Returns (kept_rows, n_preexisting, n_dropped)."""
+    existing = []
+    if catalog.exists():
+        with catalog.open() as f:
+            existing = list(csv.DictReader(f))
+
+    key = lambda r: (r["date"], r["time"], r.get("source", ""), r["product"])
+    merged = {key(r): r for r in existing}
+    for r in rows:
+        merged[key(r)] = r
+
+    kept = [r for r in merged.values() if (out_dir / r["file"]).exists()]
+    kept.sort(key=lambda r: (r["date"], r["time"], r["product"]))
+    with catalog.open("w", newline="") as f:
+        # restval="" — pre-existing rows read from an older catalog may lack
+        # newly-added fields (dmin/dmax); write them as empty.
+        w = csv.DictWriter(f, fieldnames=CATALOG_FIELDS, restval="")
+        w.writeheader()
+        w.writerows(kept)
+    return kept, len(existing), len(merged) - len(kept)
+
+
+def _png_date(name):
+    """'HP_UAV_TIR_20260910_1m_data.png' → '2026-09-10' (None if no date)."""
+    m = re.search(r"_(\d{4})(\d{2})(\d{2})_", name)
+    return f"{m[1]}-{m[2]}-{m[3]}" if m else None
+
+
 def main(arg=None):
     raw_dir, out_dir, catalog = resolve_dirs(arg)
     if not raw_dir.exists():
@@ -415,13 +468,39 @@ def main(arg=None):
     prefix = prefix_map.get(out_dir.name, f"HP_{out_dir.name.upper()}")
     print(f"=== {out_dir.name} ===  raw={raw_dir}  prefix={prefix}")
 
-    rows = []
+    until = PUBLIC_UNTIL.get(out_dir.name)
+    hold_dir = out_dir / HOLD_DIRNAME
+    if until:
+        print(f"    public through {until}; later scenes → {HOLD_DIRNAME}/ (by request)")
+
+    rows, held = [], []
+    if until:
+        # Public PNGs past the cutoff (published before the policy changed)
+        # move to the hold folder first; their catalog rows follow (fresh
+        # renders below overwrite both), and the orphan filter drops them
+        # from the public catalog.
+        if catalog.exists():
+            with catalog.open() as f:
+                held = [r for r in csv.DictReader(f) if r["date"] > until]
+        moved = 0
+        for png in sorted(out_dir.glob(f"{prefix}_*.png")):
+            d = _png_date(png.name)
+            if d and d > until:
+                hold_dir.mkdir(exist_ok=True)
+                png.replace(hold_dir / png.name)
+                moved += 1
+        if moved:
+            print(f"  moved {moved} public PNG(s) dated after {until} → {HOLD_DIRNAME}/")
+
     for ncp in nc_files:
         try:
             meta = read_nc(ncp)
         except Exception as ex:
             print(f"  SKIP {ncp.name}: {ex}")
             continue
+        public = not (until and str(meta["date"]) > until)
+        dest = out_dir if public else hold_dir
+        dest.mkdir(exist_ok=True)
         t_compact = str(meta["time"])[:5].replace(":", "")
         d_compact = str(meta["date"]).replace("-", "")
         # UAV: same product is flown ≤1× per day, but resolution varies (1 m,
@@ -434,18 +513,18 @@ def main(arg=None):
         else:
             suffix = t_compact
         png_name = f"{prefix}_{meta['product'].upper()}_{d_compact}_{suffix}.png"
-        to_png(meta, out_dir / png_name)
+        to_png(meta, dest / png_name)
 
         # Thermal scenes also get a value-encoded companion so the browser
         # can rescale colors to the viewed scenes' actual range.
         extra = {}
         if meta["product"] == "tir":
             dr = write_data_png(meta["values"],
-                                out_dir / png_name.replace(".png", "_data.png"))
+                                dest / png_name.replace(".png", "_data.png"))
             if dr:
                 extra = {"dmin": round(dr[0], 3), "dmax": round(dr[1], 3)}
 
-        rows.append({
+        (rows if public else held).append({
             "date": meta["date"], "time": meta["time"],
             "source": meta.get("source", ""),
             "product": meta["product"], "file": png_name,
@@ -455,40 +534,17 @@ def main(arg=None):
             "description": meta["description"],
             **extra,
         })
-        print(f"  OK  {ncp.name}  →  {png_name}")
+        tag = "OK  " if public else "HOLD"
+        print(f"  {tag} {ncp.name}  →  {'' if public else HOLD_DIRNAME + '/'}{png_name}")
 
-    # Merge with any pre-existing catalog rows. Raw NCs (data/{uav,satellites}
-    # /raw/) are gitignored, so a fresh checkout only has the rendered PNGs
-    # on disk. Rebuilding the catalog from scratch would drop every entry
-    # whose raw NC is missing, wiping months of history. We instead:
-    #   - key rows by (date, time, source, product)
-    #   - freshly-generated rows overwrite any pre-existing entry with the
-    #     same key (so if a scene was redownloaded, its metadata refreshes)
-    #   - pre-existing rows whose PNG is still on disk are preserved
-    #   - stale rows whose PNG is gone get dropped (self-cleaning)
-    existing = []
-    if catalog.exists():
-        with catalog.open() as f:
-            existing = list(csv.DictReader(f))
-
-    key = lambda r: (r["date"], r["time"], r.get("source", ""), r["product"])
-    merged = {key(r): r for r in existing}
-    for r in rows:
-        merged[key(r)] = r
-
-    kept = [r for r in merged.values() if (out_dir / r["file"]).exists()]
-    dropped = len(merged) - len(kept)
-
-    kept.sort(key=lambda r: (r["date"], r["time"], r["product"]))
-    with catalog.open("w", newline="") as f:
-        # restval="" — pre-existing rows read from an older catalog may lack
-        # newly-added fields (dmin/dmax); write them as empty.
-        w = csv.DictWriter(f, fieldnames=CATALOG_FIELDS, restval="")
-        w.writeheader()
-        w.writerows(kept)
+    kept, n_existing, dropped = _merge_catalog(catalog, out_dir, rows)
     print(f"wrote {catalog}  ({len(kept)} entries; "
-          f"{len(rows)} regenerated, {len(existing)} pre-existing, "
+          f"{len(rows)} regenerated, {n_existing} pre-existing, "
           f"{dropped} dropped as orphan PNGs)")
+    if until and hold_dir.exists():
+        hk, _, _ = _merge_catalog(hold_dir / "catalog.csv", hold_dir, held)
+        print(f"held back {len(hk)} entries dated after {until} in "
+              f"{hold_dir}/ (by request only; not published)")
 
 
 if __name__ == "__main__":
