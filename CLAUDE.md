@@ -106,8 +106,10 @@ data/
 │
 ├── uav/                         # 30-cm UAV products (lab-supplied or synthetic)
 │   ├── raw/HP_UAV_*.nc          # one .nc per (date, product); see schema below
-│   ├── HP_UAV_*.png             # ← generated
-│   └── catalog.csv              # ← generated
+│   ├── HP_UAV_*.png             # ← generated — flights through PUBLIC_UNTIL only
+│   ├── catalog.csv              # ← generated (public flights only)
+│   └── _on_request/             # ← generated, gitignored: flights after
+│                                #   PUBLIC_UNTIL + their own catalog.csv (by request)
 │
 └── satellites/                  # MODIS, HLS, Landsat, NISAR (and future SMAP)
     ├── raw/MODIS_NDVI/*.nc      # download_modis.py output
@@ -225,6 +227,17 @@ python3 nc_to_overlay.py data/uav/
 Required NC global attrs: `date, time, product, resolution_m`. Optional:
 `source, description, valid_min/max`. See `make_sample_nc.py` for the canonical
 schema and a synthetic example for all 5 products (rgb, tir, ndvi, lidar, sm).
+
+**Public window (PI decision 2026-12-12): UAV flights are published through
+2026-08-31; later flights go by request.** `nc_to_overlay.py` renders scenes
+dated after `PUBLIC_UNTIL["uav"]` into `data/uav/_on_request/` (gitignored,
+own `catalog.csv`) instead of the public folder, and moves any public PNG past
+the cutoff there on the next run. `index.html` carries the same date as
+`UAV_PUBLIC_UNTIL` and fills every `.uav-until` span from it. To move the
+window, change both constants and re-run `nc_to_overlay.py data/uav/` — PNGs
+still in `_on_request/` are not moved back automatically (the raw NCs are
+re-rendered into the public folder when their date is inside the window). The
+dashboard's Hampyeong page does not track UAV dates, so nothing else notices.
 
 ### 4. Satellites — MODIS
 ```bash
