@@ -31,7 +31,7 @@ assets/why-no-map-frames.png
 data/in_situ/timeseries/
 data/in_situ/timeseries_hourly/
 
-# UAV: public through 2026-08 (PI decision 2026-12-12). nc_to_overlay.py
-# renders later flights into _on_request/ (own catalog.csv) for by-request
-# bundles; the public catalog never lists them.
+# UAV: only the most recent month of flights is public (PI decision
+# 2026-12-13). nc_to_overlay.py keeps older flights in _on_request/ (own
+# catalog.csv) for by-request bundles; the public catalog never lists them.
 data/uav/_on_request/

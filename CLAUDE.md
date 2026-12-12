@@ -106,10 +106,10 @@ data/
 │
 ├── uav/                         # 30-cm UAV products (lab-supplied or synthetic)
 │   ├── raw/HP_UAV_*.nc          # one .nc per (date, product); see schema below
-│   ├── HP_UAV_*.png             # ← generated — flights through PUBLIC_UNTIL only
-│   ├── catalog.csv              # ← generated (public flights only)
-│   └── _on_request/             # ← generated, gitignored: flights after
-│                                #   PUBLIC_UNTIL + their own catalog.csv (by request)
+│   ├── HP_UAV_*.png             # ← generated — only the most recent month of flights
+│   ├── catalog.csv              # ← generated (public window only)
+│   └── _on_request/             # ← generated, gitignored: older flights + their
+│                                #   own catalog.csv (by request)
 │
 └── satellites/                  # MODIS, HLS, Landsat, NISAR (and future SMAP)
     ├── raw/MODIS_NDVI/*.nc      # download_modis.py output
@@ -228,16 +228,18 @@ Required NC global attrs: `date, time, product, resolution_m`. Optional:
 `source, description, valid_min/max`. See `make_sample_nc.py` for the canonical
 schema and a synthetic example for all 5 products (rgb, tir, ndvi, lidar, sm).
 
-**Public window (PI decision 2026-12-12): UAV flights are published through
-2026-08-31; later flights go by request.** `nc_to_overlay.py` renders scenes
-dated after `PUBLIC_UNTIL["uav"]` into `data/uav/_on_request/` (gitignored,
-own `catalog.csv`) instead of the public folder, and moves any public PNG past
-the cutoff there on the next run. `index.html` carries the same date as
-`UAV_PUBLIC_UNTIL` and fills every `.uav-until` span from it. To move the
-window, change both constants and re-run `nc_to_overlay.py data/uav/` — PNGs
-still in `_on_request/` are not moved back automatically (the raw NCs are
-re-rendered into the public folder when their date is inside the window). The
-dashboard's Hampyeong page does not track UAV dates, so nothing else notices.
+**Public window (PI decision 2026-12-13): only the most recent month of UAV
+flights is published; everything older goes by request.** The window is
+`(newest flight on record − PUBLIC_RECENT_MONTHS["uav"] months, newest]`,
+anchored to the newest flight rather than today so the site never goes empty
+when flying pauses. `nc_to_overlay.py` renders scenes outside the window into
+`data/uav/_on_request/` (gitignored, own `catalog.csv`), shuffles PNGs between
+the two folders as the window moves, and keeps each catalog to its own side.
+`index.html` carries the same number as `UAV_PUBLIC_MONTHS` and fills every
+`.uav-window` span from it. To resize the window, change both constants and
+re-run `nc_to_overlay.py data/uav/`. Publishing a new flight therefore drops
+the oldest public ones in the same commit — expect PNG deletions alongside
+additions. The dashboard's Hampyeong page does not track UAV dates.
 
 ### 4. Satellites — MODIS
 ```bash
