@@ -17,6 +17,7 @@ Per-NC schema is documented in `make_sample_nc.py`.  The required global
 attributes are:  date, time, product, resolution_m   (others are optional).
 """
 
+import calendar
 import csv
 import re
 import sys
@@ -32,15 +33,15 @@ from PIL import Image
 ROOT = Path(__file__).parent
 
 # -----------------------------------------------------------------------
-# Public window (PI decision 2026-12-12): UAV products are published through
-# August 2026; later flights go out by request only. Scenes dated after the
-# cutoff are still rendered — into <dir>/_on_request/ (gitignored) with their
-# own catalog.csv, so request bundles and a later re-release come out of the
-# same pipeline — but they never enter the public catalog, and any public
-# PNG past the cutoff left over from before the policy is moved there.
-# index.html carries the same date as UAV_PUBLIC_UNTIL; move both together.
+# Public window (PI decision 2026-12-13): only the most recent month of UAV
+# flights is published — counted back from the newest flight on record, so
+# the site never goes empty when flying pauses. Everything older is still
+# rendered, into <dir>/_on_request/ (gitignored) with its own catalog.csv,
+# so request bundles come out of the same pipeline — but it never enters the
+# public catalog. PNGs shuffle between the two folders as the window moves.
+# index.html carries the same number as UAV_PUBLIC_MONTHS; move both together.
 # -----------------------------------------------------------------------
-PUBLIC_UNTIL = {"uav": "2026-08-31"}      # inclusive, ISO date, per data folder
+PUBLIC_RECENT_MONTHS = {"uav": 1}         # per data folder; others: no window
 HOLD_DIRNAME = "_on_request"
 
 
@@ -452,6 +453,33 @@ def _png_date(name):
     return f"{m[1]}-{m[2]}-{m[3]}" if m else None
 
 
+def _months_back(iso, n):
+    """'2026-11-09', 1 → '2026-10-09' (day clamped to the month's length)."""
+    y, m, d = (int(x) for x in iso.split("-"))
+    m -= n
+    while m < 1:
+        m += 12
+        y -= 1
+    d = min(d, calendar.monthrange(y, m)[1])
+    return f"{y:04d}-{m:02d}-{d:02d}"
+
+
+def _nc_date(path):
+    """Cheap peek at a NC's global `date` attribute (None if unreadable)."""
+    try:
+        with Dataset(path, "r") as nc:
+            return str(nc.getncattr("date"))
+    except Exception:
+        return None
+
+
+def _read_rows(catalog):
+    if not catalog.exists():
+        return []
+    with catalog.open() as f:
+        return list(csv.DictReader(f))
+
+
 def main(arg=None):
     raw_dir, out_dir, catalog = resolve_dirs(arg)
     if not raw_dir.exists():
@@ -468,29 +496,46 @@ def main(arg=None):
     prefix = prefix_map.get(out_dir.name, f"HP_{out_dir.name.upper()}")
     print(f"=== {out_dir.name} ===  raw={raw_dir}  prefix={prefix}")
 
-    until = PUBLIC_UNTIL.get(out_dir.name)
+    months = PUBLIC_RECENT_MONTHS.get(out_dir.name)
     hold_dir = out_dir / HOLD_DIRNAME
-    if until:
-        print(f"    public through {until}; later scenes → {HOLD_DIRNAME}/ (by request)")
-
+    hold_catalog = hold_dir / "catalog.csv"
+    since = None
     rows, held = [], []
-    if until:
-        # Public PNGs past the cutoff (published before the policy changed)
-        # move to the hold folder first; their catalog rows follow (fresh
-        # renders below overwrite both), and the orphan filter drops them
-        # from the public catalog.
-        if catalog.exists():
-            with catalog.open() as f:
-                held = [r for r in csv.DictReader(f) if r["date"] > until]
-        moved = 0
-        for png in sorted(out_dir.glob(f"{prefix}_*.png")):
-            d = _png_date(png.name)
-            if d and d > until:
-                hold_dir.mkdir(exist_ok=True)
-                png.replace(hold_dir / png.name)
-                moved += 1
-        if moved:
-            print(f"  moved {moved} public PNG(s) dated after {until} → {HOLD_DIRNAME}/")
+    if months:
+        # Window = (newest flight on record − N months, newest]. "On record"
+        # = every NC in raw/, every catalogued row, every PNG in either folder.
+        known = _read_rows(catalog) + _read_rows(hold_catalog)
+        dates = {r["date"] for r in known}
+        dates |= {d for d in map(_nc_date, nc_files) if d}
+        for folder in (out_dir, hold_dir):
+            if folder.exists():
+                dates |= {d for d in (_png_date(p.name) for p in folder.glob(f"{prefix}_*.png")) if d}
+        if dates:
+            newest = max(dates)
+            since = _months_back(newest, months)
+            print(f"    public window {since} … {newest} (newest flight − {months} month); "
+                  f"older scenes → {HOLD_DIRNAME}/ (by request)")
+            # Shuffle PNGs so each folder holds only its side of the window
+            # (fresh renders below overwrite either way); catalog rows follow
+            # their PNGs through the orphan filter in _merge_catalog.
+            moved_out = moved_in = 0
+            for png in sorted(out_dir.glob(f"{prefix}_*.png")):
+                d = _png_date(png.name)
+                if d and d < since:
+                    hold_dir.mkdir(exist_ok=True)
+                    png.replace(hold_dir / png.name)
+                    moved_out += 1
+            if hold_dir.exists():
+                for png in sorted(hold_dir.glob(f"{prefix}_*.png")):
+                    d = _png_date(png.name)
+                    if d and d >= since:
+                        png.replace(out_dir / png.name)
+                        moved_in += 1
+            if moved_out or moved_in:
+                print(f"  moved {moved_out} PNG(s) out of the window → {HOLD_DIRNAME}/, "
+                      f"{moved_in} back into it")
+            rows = [r for r in known if r["date"] >= since]
+            held = [r for r in known if r["date"] < since]
 
     for ncp in nc_files:
         try:
@@ -498,7 +543,7 @@ def main(arg=None):
         except Exception as ex:
             print(f"  SKIP {ncp.name}: {ex}")
             continue
-        public = not (until and str(meta["date"]) > until)
+        public = since is None or str(meta["date"]) >= since
         dest = out_dir if public else hold_dir
         dest.mkdir(exist_ok=True)
         t_compact = str(meta["time"])[:5].replace(":", "")
@@ -539,11 +584,11 @@ def main(arg=None):
 
     kept, n_existing, dropped = _merge_catalog(catalog, out_dir, rows)
     print(f"wrote {catalog}  ({len(kept)} entries; "
-          f"{len(rows)} regenerated, {n_existing} pre-existing, "
+          f"{len(rows)} regenerated/carried, {n_existing} pre-existing, "
           f"{dropped} dropped as orphan PNGs)")
-    if until and hold_dir.exists():
-        hk, _, _ = _merge_catalog(hold_dir / "catalog.csv", hold_dir, held)
-        print(f"held back {len(hk)} entries dated after {until} in "
+    if months and hold_dir.exists():
+        hk, _, _ = _merge_catalog(hold_catalog, hold_dir, held)
+        print(f"held back {len(hk)} entries older than {since} in "
               f"{hold_dir}/ (by request only; not published)")
 
 
