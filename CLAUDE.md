@@ -154,9 +154,14 @@ What the script does:
   and hourly folders are gitignored since 2026-12-12 — they used to be
   served by the site and were being pulled straight off it, so now they
   stay in this working tree and go out by email request (the "Request
-  data" buttons). The git history was rewritten the same day to drop
-  every copy that had ever been committed, including the pre-ISMN
-  `data/timeseries*/` folders.
+  data" buttons). The git history was rewritten on 2026-12-23 (PI
+  approval; `git filter-repo` + force push, tip `6598a4f` → `5100f02`) to
+  drop every copy that had ever been committed, including the pre-ISMN
+  `data/timeseries*/` folders and the UAV PNGs that had expired from the
+  public window by then. A pre-rewrite bundle sits in
+  `~/.hydroai/backups/` (it holds the raw history — never publish it).
+  GitHub keeps serving the old commits by SHA until its own GC runs; only
+  a GitHub Support request clears that cache.
 
 The legacy single-station naming (`HP_13-1`) is gone; the new IDs are
 zero-padded ISMN-style `HPGGNN` (HP1301, HP0102, HP2503, …).
@@ -240,6 +245,12 @@ the two folders as the window moves, and keeps each catalog to its own side.
 re-run `nc_to_overlay.py data/uav/`. Publishing a new flight therefore drops
 the oldest public ones in the same commit — expect PNG deletions alongside
 additions. The dashboard's Hampyeong page does not track UAV dates.
+The L-band (PolRA) tab stays empty while its only flight (2026-02-23) is
+outside the window — accepted by the PI on 2026-12-23, no per-product
+exemption; it fills itself when a new L-band flight is published. The
+2026-12-23 history rewrite also removed the UAV PNGs that had expired by
+then; PNGs that expire later stay in history (one-time cleanup, not a
+mechanism).
 
 ### 4. Satellites — MODIS
 ```bash
