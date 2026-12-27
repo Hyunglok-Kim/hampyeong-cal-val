@@ -350,7 +350,6 @@ photos/
 │                   HP_<X>_<Y>_SM_bank.png
 │                   HP_<X>_<Y>_SM_bank_Depth.png
 │                   HP_<X>_<Y>_Tree.png
-│                   HP_<X>_<Y>_Logger.png
 │                   close-ups of the actual installed sensor at the site
 └── uav_payloads/   UAV_polra_L_band.png, UAV_LiDAR.png, UAV_Multispectral.png
                     photos of the UAV sensor payloads (referenced by
@@ -364,8 +363,9 @@ zeros stripped (e.g. `HP_13_1_Installation_1.png`). The ISMN-style
 `HP0102 → HP_1_2`, etc.
 
 When a station is selected, `selectStation()` probes a fixed candidate list
-(installation_1 → SM_10cm → SM_bank → Tree → installation_2/3 → depth →
-logger) and renders the **first 4 photos that load**, in candidate order.
+(installation_1 → SM_10cm → SM_bank → Tree → installation_2/3 → depth)
+and renders the **first 4 photos that load**, in candidate order.
+Close-ups of the loggers are not shown on the page.
 Missing files are skipped silently. To change the priority or the cap,
 edit the `candidates` array and `MAX_PHOTOS` in `index.html`'s
 `selectStation`.
