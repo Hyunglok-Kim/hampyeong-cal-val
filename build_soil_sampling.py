@@ -83,7 +83,8 @@ def parse_sampling(path):
             elif name in TEXT:
                 rec.setdefault(TEXT[name], value)   # Climate is listed twice
     if depth is not None:
-        rec["depth_m"] = depth
+        # Sheets from before 2026-12-27 say 0.2 for the paddy bank, a label; the samples come from 0.10 m.
+        rec["depth_m"] = 0.1 if depth == 0.2 else depth
     return rec
 
 

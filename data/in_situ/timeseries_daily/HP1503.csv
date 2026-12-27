@@ -1,4 +1,4 @@
-time,sm_bank_20cm,sm_irr_10cm,temp_bank_20cm,temp_irr_10cm
+time,sm_bank_10cm,sm_irr_10cm,temp_bank_10cm,temp_irr_10cm
 2025-10-18 00:00:00,0.372,0.44,19.7,20.1
 2025-10-19 00:00:00,0.367,0.439,18.8,19.3
 2025-10-20 00:00:00,0.359,0.438,16,17.3

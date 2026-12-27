@@ -1,4 +1,4 @@
-time,sm_bank_20cm,sm_irr_10cm,temp_bank_20cm,temp_irr_10cm
+time,sm_bank_10cm,sm_irr_10cm,temp_bank_10cm,temp_irr_10cm
 2026-02-25 00:00:00,0.347,0.384,7.8,7.8
 2026-02-26 00:00:00,0.347,0.39,8.7,9.2
 2026-02-27 00:00:00,0.334,0.397,8.7,9.1

@@ -143,7 +143,7 @@ What the script does:
 - Walks `GIST_ISMN_user/Soil_Moisture/*.csv` and `Soil_Temperature/*.csv`
   (root level only — date-named backup subfolders are ignored).
 - Combines per-flavor sensors at each station into one wide CSV using
-  columns like `sm_irr_10cm`, `sm_bank_20cm`, `temp_root_10cm`,
+  columns like `sm_irr_10cm`, `sm_bank_10cm`, `temp_root_10cm`,
   `sm_tree_above` (above-ground tree-trunk channel, -1 m).
 - Drops rows with `Quality_flag != 0`.
 - Uses sensortype to look up metadata (data-vs-metadata landcover tokens
@@ -162,6 +162,10 @@ What the script does:
   `~/.hydroai/backups/` (it holds the raw history — never publish it).
   GitHub keeps serving the old commits by SHA until its own GC runs; only
   a GitHub Support request clears that cache.
+
+**The bank sensors sit at 10 cm** (PI, 2026-12-27). Until that day the source
+files, the column names and this site said 20 cm, a label meant to tell them
+from the `irr` sensors. Files handed out before that date carry the old label.
 
 The legacy single-station naming (`HP_13-1`) is gone; the new IDs are
 zero-padded ISMN-style `HPGGNN` (HP1301, HP0102, HP2503, …).
@@ -187,7 +191,7 @@ Two *different* sources of soil numbers exist; never mix them up:
 
 | source | where | what |
 |---|---|---|
-| **Lab-measured** | NAS `GIST_ISMN_admin/Metadata_Sampling/` | a core dug at the station, analysed in the lab. Sand/silt/clay, USDA texture, organic C, total C, organic matter, at the sensor depth (10 cm irrigated / 20 cm bank) |
+| **Lab-measured** | NAS `GIST_ISMN_admin/Metadata_Sampling/` | a core dug at the station, analysed in the lab. Sand/silt/clay, USDA texture, organic C, total C, organic matter, at the sensor depth (10 cm, irrigated zone and bank) |
 | **Database estimate** | `stations.csv` (`clay_pct`, `sand_pct`, …) | Korean Soil Information System — one generic value for the whole site |
 
 ```bash
@@ -343,8 +347,8 @@ photos/
 │                   students installing the sensor at the in-situ point
 ├── sensors/        HP_<X>_<Y>_SM_10cm.png
 │                   HP_<X>_<Y>_SM_10cm_Depth.png
-│                   HP_<X>_<Y>_SM_20cm.png
-│                   HP_<X>_<Y>_SM_20cm_Depth.png
+│                   HP_<X>_<Y>_SM_bank.png
+│                   HP_<X>_<Y>_SM_bank_Depth.png
 │                   HP_<X>_<Y>_Tree.png
 │                   HP_<X>_<Y>_Logger.png
 │                   close-ups of the actual installed sensor at the site
@@ -360,7 +364,7 @@ zeros stripped (e.g. `HP_13_1_Installation_1.png`). The ISMN-style
 `HP0102 → HP_1_2`, etc.
 
 When a station is selected, `selectStation()` probes a fixed candidate list
-(installation_1 → SM_10cm → SM_20cm → Tree → installation_2/3 → depth →
+(installation_1 → SM_10cm → SM_bank → Tree → installation_2/3 → depth →
 logger) and renders the **first 4 photos that load**, in candidate order.
 Missing files are skipped silently. To change the priority or the cap,
 edit the `candidates` array and `MAX_PHOTOS` in `index.html`'s

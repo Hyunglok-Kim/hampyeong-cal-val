@@ -12,7 +12,9 @@ Source (read-only):
 
 47 unique stations (HP0102 … HP2503), 82 sensor entries — forest stations
 have both *_root (0.10 m) and *_tree (-1.00 m); rice-paddy stations have
-*_irr (0.10 m) and *_bank (0.20 m); upland / grassland have a single sensor.
+*_irr and *_bank, both at 0.10 m; upland / grassland have a single sensor.
+(Until 2026-12-27 the source files called the bank sensors 0.20 m, a label that
+set them apart from the *_irr ones. They always sat at 0.10 m.)
 
 This script writes:
     data/in_situ/stations.csv                       — one row per station
@@ -27,7 +29,7 @@ the site) and are handed out by email request from this working tree.
 
 Wide-format column names per sensor type:
     sm_irr_10cm  / temp_irr_10cm        (rice paddy irrigation zone)
-    sm_bank_20cm / temp_bank_20cm       (rice paddy bank)
+    sm_bank_10cm / temp_bank_10cm       (rice paddy bank)
     sm_field_10cm / temp_field_10cm     (upland field)
     sm_root_10cm / temp_root_10cm       (forest tree root)
     sm_soil_10cm / temp_soil_10cm       (other grassland)
@@ -85,9 +87,12 @@ def parse_data_file(p: Path):
     if not m:
         return None
     station, lc, st, var, df, dt = m.groups()
+    # Old copies of the source name the bank sensors 0.20 m; all soil sensors sit at 0.10 m.
+    if st == "bank" and df != "0.10" and p.with_name(p.name.replace(f"_{df}_{dt}", "_0.10_0.10")).exists():
+        return None                     # the corrected file is there as well
     return {
         "station": station, "lc": lc, "sensortype": st,
-        "var": var, "depth_m": float(df),
+        "var": var, "depth_m": 0.10 if st == "bank" else float(df),
         "path": p,
     }
 
@@ -312,7 +317,7 @@ def main():
 
         # land cover description: pretty version
         lc_pretty = m.get("Landcover_classification", "")
-        # depths summary: e.g. "10, 20" or "10, -100"
+        # depths summary: e.g. "10" or "-100, 10"
         depth_cms = sorted({int(round(c[2] * 100)) for c in col_set.values()})
         depths_str = ", ".join(str(d) for d in depth_cms)
         # sensor flavors at this station, comma-joined: e.g. "irr, bank"

@@ -1461,8 +1461,8 @@
           cover:
         </p>
         <ul>
-          <li><b>Rice paddy</b> — one sensor in the irrigated zone (10 cm
-            depth) and one in the paddy bank (20 cm)</li>
+          <li><b>Rice paddy</b> — one sensor in the irrigated zone and
+            one in the paddy bank, both at 10 cm depth</li>
           <li><b>Upland field / grassland</b> — one sensor at 10 cm</li>
           <li><b>Forest</b> — one sensor in the tree-root zone (10 cm) plus
             one on the tree trunk (~1 m above ground, measuring stem
@@ -1489,8 +1489,8 @@
             matter (%)</li>
         </ul>
         <p>
-          Samples are taken at the same depths as the sensors — <b>10 cm</b> in
-          the irrigated zone and <b>20 cm</b> in the paddy bank — so the soil
+          Samples are taken at the same depth as the sensors — <b>10 cm</b>, in
+          the irrigated zone and in the paddy bank — so the soil
           description matches the measurement. These are <b>real laboratory
           values</b>, and they matter: at Hampyeong the measured organic carbon
           comes out several times higher than the national-database estimate,
@@ -2897,8 +2897,8 @@ Papa.parse(STATIONS_CSV, {
 // columns that have at least one finite reading.
 function _stationSensorCount(s) {
   const flavors = String(s.sensor_flavors || "").split(",").map(t => t.trim()).filter(Boolean);
-  // Each flavor has its own depth in the new ISMN layout (e.g. irr=10 cm,
-  // bank=20 cm, tree=-100 cm). So count is flavors × 2 (sm + temp).
+  // One sensor per flavor (irr, bank, field, root and soil at 10 cm, tree
+  // about 1 m above the ground). So count is flavors × 2 (sm + temp).
   return Math.max(0, flavors.length) * 2;
 }
 
@@ -3171,12 +3171,12 @@ function selectStation(s) {
   const candidates = [
     `${PHOTO_DIR}/installation/${sidU}_Installation_1.png`,
     `${PHOTO_DIR}/sensors/${sidU}_SM_10cm.png`,
-    `${PHOTO_DIR}/sensors/${sidU}_SM_20cm.png`,
+    `${PHOTO_DIR}/sensors/${sidU}_SM_bank.png`,
     `${PHOTO_DIR}/sensors/${sidU}_Tree.png`,
     `${PHOTO_DIR}/installation/${sidU}_Installation_2.png`,
     `${PHOTO_DIR}/installation/${sidU}_Installation_3.png`,
     `${PHOTO_DIR}/sensors/${sidU}_SM_10cm_Depth.png`,
-    `${PHOTO_DIR}/sensors/${sidU}_SM_20cm_Depth.png`,
+    `${PHOTO_DIR}/sensors/${sidU}_SM_bank_Depth.png`,
     `${PHOTO_DIR}/sensors/${sidU}_Logger.png`,
   ];
 
@@ -3761,11 +3761,11 @@ function ensureVarState(vars) {
   vars.forEach(v => buckets[categorize(v)].push(v));
 
   // default-checked variables: prefer surface SM + matching temp across all
-  // sensor flavors (irr/bank/field/root/soil at 10 cm or 20 cm). Tree-trunk
+  // sensor flavors (irr/bank/field/root/soil, all at 10 cm). Tree-trunk
   // (sm_tree_above) is left unchecked by default since it's a niche channel.
   const DEFAULT_ON = new Set([
     "sm_irr_10cm",  "temp_irr_10cm",
-    "sm_bank_20cm", "temp_bank_20cm",
+    "sm_bank_10cm", "temp_bank_10cm",
     "sm_field_10cm","temp_field_10cm",
     "sm_root_10cm", "temp_root_10cm",
     "sm_soil_10cm", "temp_soil_10cm",

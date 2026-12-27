@@ -5,7 +5,7 @@
   "spots": {
    "bank": {
     "clay": 9.64,
-    "depth_m": 0.2,
+    "depth_m": 0.1,
     "oc": 0.85,
     "om": 1.47,
     "sand": 13.66,
@@ -57,7 +57,7 @@
   "spots": {
    "bank": {
     "clay": 26.66,
-    "depth_m": 0.2,
+    "depth_m": 0.1,
     "oc": 0.92,
     "om": 1.59,
     "sand": 15.52,
@@ -83,7 +83,7 @@
   "spots": {
    "bank": {
     "clay": 15.42,
-    "depth_m": 0.2,
+    "depth_m": 0.1,
     "oc": 1.72,
     "om": 2.96,
     "sand": 34.74,
@@ -109,7 +109,7 @@
   "spots": {
    "bank": {
     "clay": 12.53,
-    "depth_m": 0.2,
+    "depth_m": 0.1,
     "oc": 1.12,
     "om": 1.93,
     "sand": 43.7,

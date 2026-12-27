@@ -1,4 +1,4 @@
-time,sm_bank_20cm,sm_irr_10cm,temp_bank_20cm,temp_irr_10cm
+time,sm_bank_10cm,sm_irr_10cm,temp_bank_10cm,temp_irr_10cm
 2025-06-05 00:00:00,0.258,0.4,24.1,22.5
 2025-06-06 00:00:00,0.258,0.401,21.8,20.8
 2025-06-07 00:00:00,0.257,0.398,25.1,23.8
